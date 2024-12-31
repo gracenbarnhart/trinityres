@@ -1,0 +1,39 @@
+cbuffer TransformParams : register(b0) {
+    matrix model;
+    matrix view;
+    matrix projection;
+}
+
+struct VSInput {
+    float3 aPos : POSITION;
+    float2 aTexCoords : TEXCOORD0;
+    float3 aNormal : NORMAL;
+};
+
+struct PSInput {
+    float4 Position : SV_Position;
+    float3 FragPos : TEXCOORD0;
+    float3 Normal : TEXCOORD1;
+    float2 TexCoords : TEXCOORD2;
+};
+
+PSInput main(VSInput input) {
+    PSInput output;
+
+    // Transform vertex position
+    float4 worldPosition = mul(float4(input.aPos, 1.0), model);
+    output.FragPos = worldPosition.xyz;
+
+    // Transform normal vector
+    output.Normal = mul((float3x3)transpose(inverse((float3x3)model)), input.aNormal);
+
+    // Pass through texture coordinates
+    output.TexCoords = input.aTexCoords;
+
+    // Calculate final vertex position
+    output.Position = mul(worldPosition, mul(view, projection));
+
+    return output;
+}
+
+
