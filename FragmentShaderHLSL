@@ -1,0 +1,57 @@
+Texture2D texture1 : register(t0);
+SamplerState samplerState : register(s0);
+
+cbuffer LightingParams : register(b0) {
+    float3 lightColor;
+    float3 lightPos;
+    float3 viewPos;
+    bool isBioluminescent;
+    float3 emissiveColor;
+    float emissiveStrength;
+}
+
+struct PSInput {
+    float2 TexCoords : TEXCOORD0;
+    float3 Normal : TEXCOORD1;
+    float3 FragPos : TEXCOORD2;
+};
+
+float4 main(PSInput input) : SV_Target {
+    // Ambient lighting
+    float3 ambient = 0.1 * lightColor;
+
+    // Normalized vectors
+    float3 norm = normalize(input.Normal);
+    float3 lightDir = normalize(lightPos - input.FragPos);
+    float3 viewDir = normalize(viewPos - input.FragPos);
+    float3 reflectDir = reflect(-lightDir, norm);
+
+    // Diffuse lighting
+    float diff = max(dot(norm, lightDir), 0.0);
+    float3 diffuse = diff * lightColor;
+
+    // Specular lighting
+    float specularStrength = 0.5;
+    float spec = pow(max(dot(viewDir, reflectDir), 0.0), 32.0);
+    float3 specular = specularStrength * spec * lightColor;
+
+    // Sample the texture
+    float4 texColor = texture1.Sample(samplerState, input.TexCoords);
+
+    // Adjust transparency for bioluminescence
+    float alpha = texColor.a; // Use alpha from texture
+    if (isBioluminescent) {
+        alpha = 0.5 + 0.3 * sin(input.FragPos.y * 0.1 + input.FragPos.x * 0.5);
+    }
+
+    // Combine lighting with the texture
+    float3 lighting = (ambient + diffuse + specular) * texColor.rgb;
+
+    // Add bioluminescence emission
+    if (isBioluminescent) {
+        lighting += emissiveColor * emissiveStrength;
+    }
+
+    // Final output color
+    return float4(lighting, alpha);
+}
